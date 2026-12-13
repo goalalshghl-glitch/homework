@@ -104,3 +104,6 @@ begin
 end $$;
 revoke all on function public.set_bot_token(text) from public, anon;
 grant execute on function public.set_bot_token(text) to authenticated;
+
+-- تذكير ترتيب الجدول: دالة tt-reminder (Edge Function) + pg_cron الساعة ٨:٣٩ الليل (١٧:٣٩ UTC) من السبت للأربعاء
+-- select cron.schedule('tt-reminder', '39 17 * * 6,0,1,2,3', $$ select public.send_push(); $$);
