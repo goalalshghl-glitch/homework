@@ -124,9 +124,17 @@ try {
   await login(page);
 
   if (!/\/Student\//.test(page.url())) await page.goto(`${BASE}/Student/Home/Index`, { waitUntil: 'domcontentloaded' }).catch(() => {});
-  const hwUrl = await findLink(page, /\/Student\/Home\/Assignments\?/i);
+  let hwUrl = await findLink(page, /\/Student\/Home\/Assignments\?/i);
   await page.goto(`${BASE}/Student/Home/ExamType`, { waitUntil: 'domcontentloaded' });
   const exUrl = await findLink(page, /\/Student\/Home\/Exams\?/i);
+  hwUrl = hwUrl || await findLink(page, /\/Student\/Home\/Assignments\?/i);
+  // لو ما لقينا رابط الواجبات، نبنيه بنفس معرّفات رابط الاختبارات
+  if (!hwUrl && exUrl) {
+    const q = new URL(exUrl).searchParams, u = new URL(`${BASE}/Student/Home/Assignments`);
+    for (const [k, v] of q) { const key = k.toLowerCase(); if (key === 'subjectid') u.searchParams.set('SubjectId', v); if (key === 'schoolid') u.searchParams.set('SchoolId', v); if (key === 'uid') u.searchParams.set('UId', v); }
+    hwUrl = u.href;
+  }
+  log(`روابط: الواجبات ${hwUrl ? '✓' : '✗'} الاختبارات ${exUrl ? '✓' : '✗'}`);
   if (!hwUrl && !exUrl) throw new Error('ما لقيت صفحة الواجبات أو الاختبارات بعد الدخول.');
 
   const hwCards = hwUrl ? await readAllPages(page, current(hwUrl)) : [];
