@@ -1,0 +1,17 @@
+name: فحص الوصول لمدرستي
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          for h in schools.madrasati.sa madrasati.sa login.microsoftonline.com; do
+            echo "== $h"
+            echo "system: $(getent hosts $h | head -1)"
+            for r in 8.8.8.8 1.1.1.1 9.9.9.9; do echo "@$r: $(dig +short $h @$r | tr '\n' ' ')"; done
+          done
+          echo "== NS"; dig +short NS madrasati.sa @8.8.8.8
+          echo "== https"; curl -sS -m 20 -o /dev/null -w "%{http_code} %{remote_ip}\n" https://schools.madrasati.sa/ || true
