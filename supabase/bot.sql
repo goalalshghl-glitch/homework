@@ -91,3 +91,16 @@ revoke all on function public.bot_drop_sub(text,text) from public, authenticated
 grant execute on function public.bot_context(text) to anon;
 grant execute on function public.bot_add(text,jsonb,jsonb) to anon;
 grant execute on function public.bot_drop_sub(text,text) to anon;
+
+-- المستخدم ينشئ مفتاح البوت بنفسه من الموقع
+create or replace function public.set_bot_token(p_hash text) returns void
+language plpgsql security definer set search_path = public as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then raise exception 'not signed in' using errcode='28000'; end if;
+  if p_hash !~ '^[0-9a-f]{64}$' then raise exception 'bad hash'; end if;
+  delete from public.bot_tokens where user_id = uid;
+  insert into public.bot_tokens(token_hash, user_id) values (p_hash, uid);
+end $$;
+revoke all on function public.set_bot_token(text) from public, anon;
+grant execute on function public.set_bot_token(text) to authenticated;

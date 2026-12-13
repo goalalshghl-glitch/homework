@@ -293,6 +293,12 @@ header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;justify-co
       <strong style="font-size:15px">الإشعارات على هذا الجهاز</strong>
       <p class="hint" style="margin:0" id="pushInfo">يجيك إشعار لما ينزل واجب أو اختبار جديد في مدرستي، وتذكير ترتيب الجدول.</p>
       <div class="sheet-actions"><button class="btn small" type="button" id="pushOn">تفعيل الإشعارات</button><button class="btn ghost small" type="button" id="pushTest" hidden>جرّب إشعار</button></div>
+      <strong style="font-size:15px;margin-top:6px">مفتاح بوت مدرستي</strong>
+      <p class="hint" style="margin:0">ينشئ مفتاح سري تحطه في GitHub باسم <code>BOT_TOKEN</code>. يطلع لك مرة وحدة بس، وإنشاء مفتاح جديد يلغي القديم.</p>
+      <div class="sheet-actions"><button class="btn ghost small" type="button" id="tokNew">إنشاء مفتاح جديد</button></div>
+      <div id="tokBox" hidden style="display:grid;gap:6px">
+        <div class="mline"><input id="tokVal" readonly dir="ltr" aria-label="مفتاح البوت" style="font-family:monospace;font-size:13px"><button class="btn small" type="button" id="tokCopy">نسخ</button></div>
+      </div>
     </div>
     <div class="sheet-actions" id="authOut" hidden>
       <button class="btn danger" type="button" id="aLogout">تسجيل خروج</button>
@@ -911,7 +917,7 @@ function openAuth(){
     :'سجّل دخولك بنفس الحساب في جوالك وجهازك، وواجباتك واختباراتك تتزامن بينهم.';
   $('auth').hidden=false; renderPush(); if(!inn) setTimeout(()=>$('aEmail').focus(),30);
 }
-function closeAuth(){$('auth').hidden=true;$('aPass').type='password';$('aEye').setAttribute('aria-pressed','false');$('aEye').setAttribute('aria-label','إظهار كلمة المرور');}
+function closeAuth(){$('auth').hidden=true;$('tokBox').hidden=true;$('tokVal').value='';$('aPass').type='password';$('aEye').setAttribute('aria-pressed','false');$('aEye').setAttribute('aria-label','إظهار كلمة المرور');}
 function authMsg(e){
   const m=String(e&&e.message||'');
   if(/invalid login/i.test(m)) return 'الإيميل أو كلمة المرور غلط.';
@@ -975,6 +981,21 @@ $('pushOn').addEventListener('click',async()=>{
     if(error) throw error;
   }catch(e){$('aErr').hidden=false;$('aErr').textContent='ما قدرنا نفعّل الإشعارات: '+(e.message||e);}
   finally{btn.disabled=false;renderPush();}
+});
+$('tokNew').addEventListener('click',async()=>{
+  const b=$('tokNew'); b.disabled=true;
+  try{
+    const raw=crypto.getRandomValues(new Uint8Array(32));
+    const tok=btoa(String.fromCharCode(...raw)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    const h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(tok)))].map(x=>x.toString(16).padStart(2,'0')).join('');
+    const {error}=await sb.rpc('set_bot_token',{p_hash:h}); if(error) throw error;
+    $('tokVal').value=tok; $('tokBox').hidden=false; $('tokVal').select();
+  }catch(e){$('aErr').hidden=false;$('aErr').textContent='ما قدرنا ننشئ المفتاح: '+(e.message||e);}
+  finally{b.disabled=false;}
+});
+$('tokCopy').addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText($('tokVal').value);}catch(e){$('tokVal').select();document.execCommand('copy');}
+  $('tokCopy').textContent='تم النسخ ✓'; setTimeout(()=>$('tokCopy').textContent='نسخ',1500);
 });
 $('pushTest').addEventListener('click',async()=>{
   const reg=await navigator.serviceWorker.ready;
