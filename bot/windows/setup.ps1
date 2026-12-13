@@ -32,15 +32,16 @@ foreach ($f in 'package.json','lib.mjs','parse.mjs','madrasati.mjs','windows/run
 }
 Push-Location $Dir
 $ErrorActionPreference = 'Continue'
+$env:PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = '1'   # نستخدم Edge الموجود في الجهاز، ما ننزّل متصفح
 & $Npm install --no-audit --no-fund --silent
-Say '   تنزيل المتصفح الخفي (Chromium)... ياخذ دقيقة أو دقيقتين'
-& $Npx playwright install chromium
 $ErrorActionPreference = 'Stop'
 Pop-Location
 
 # ٣) البيانات السرية: تنحفظ مشفّرة بحساب ويندوز حقك، وما تطلع من جهازك
 Say "`n٣) بيانات الدخول (تنحفظ مشفّرة على جهازك بس)" 'Yellow'
 $secFile = Join-Path $Dir 'secrets.xml'
+if ((Test-Path $secFile) -and ((Read-Host 'فيه بيانات محفوظة من قبل. تبي تكتبها من جديد؟ (y/N)') -notmatch '^[yYنن]')) { $keep = $true } else { $keep = $false }
+if (-not $keep) {
 $defEmail = 'S5135426@jzb.moe.gov.sa'
 $email = Read-Host "إيميل مدرستي [Enter = $defEmail]"
 if ([string]::IsNullOrWhiteSpace($email)) { $email = $defEmail }
@@ -51,6 +52,7 @@ $tok   = Read-Host 'مفتاح البوت BOT_TOKEN (الصقه بزر الفا�
   Password = ($pass | ConvertFrom-SecureString)
   Token    = ($tok  | ConvertFrom-SecureString)
 } | Export-Clixml -Path $secFile
+}
 
 # ٤) الجدولة: ٤ مرات في اليوم، ولو الجهاز كان مطفي يفحص أول ما يشتغل
 Say "`n٤) جدولة البوت..."

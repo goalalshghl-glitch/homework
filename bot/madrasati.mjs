@@ -109,8 +109,11 @@ async function readAllPages(page, url) {
 
 // على الكمبيوتر نحفظ جلسة الدخول في مجلد عشان ما يسجّل دخول كل مرة
 const PROFILE = process.env.BOT_PROFILE_DIR;
-const opts = { locale: 'ar-SA', timezoneId: 'Asia/Riyadh' };
-const ctxB = PROFILE ? await chromium.launchPersistentContext(PROFILE, opts) : await (await chromium.launch()).newContext(opts);
+const opts = { locale: 'ar-SA', timezoneId: 'Asia/Riyadh', headless: true };
+// على ويندوز نستخدم متصفح Edge الموجود في الجهاز بدل ما ننزّل متصفح
+if (process.env.BOT_BROWSER_CHANNEL) opts.channel = process.env.BOT_BROWSER_CHANNEL;
+const ctxB = PROFILE ? await chromium.launchPersistentContext(PROFILE, opts)
+  : await (await chromium.launch({ headless: true, channel: opts.channel })).newContext({ locale: opts.locale, timezoneId: opts.timezoneId });
 const browser = { close: () => ctxB.close() };
 const page = ctxB.pages()[0] || await ctxB.newPage();
 page.setDefaultTimeout(30_000);

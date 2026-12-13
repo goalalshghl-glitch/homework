@@ -11,6 +11,7 @@ $env:MADRASATI_EMAIL    = $s.Email
 $env:MADRASATI_PASSWORD = Plain $s.Password
 $env:BOT_TOKEN          = Plain $s.Token
 $env:BOT_PROFILE_DIR    = Join-Path $Dir 'profile'
+$env:BOT_BROWSER_CHANNEL = 'msedge'
 
 $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
 $ErrorActionPreference = 'Continue'   # node يكتب على stderr، وهذا مو خطأ
