@@ -289,6 +289,11 @@ header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;justify-co
       <button class="btn ghost" type="button" id="aSignup">حساب جديد</button>
       <button class="btn ghost" type="button" data-auth-close>إغلاق</button>
     </div>
+    <div id="pushBox" hidden style="display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px">
+      <strong style="font-size:15px">الإشعارات على هذا الجهاز</strong>
+      <p class="hint" style="margin:0" id="pushInfo">يجيك إشعار لما ينزل واجب أو اختبار جديد في مدرستي، وتذكير ترتيب الجدول.</p>
+      <div class="sheet-actions"><button class="btn small" type="button" id="pushOn">تفعيل الإشعارات</button><button class="btn ghost small" type="button" id="pushTest" hidden>جرّب إشعار</button></div>
+    </div>
     <div class="sheet-actions" id="authOut" hidden>
       <button class="btn danger" type="button" id="aLogout">تسجيل خروج</button>
       <button class="btn ghost" type="button" data-auth-close>إغلاق</button>
@@ -904,7 +909,7 @@ function openAuth(){
   $('authFields').hidden=inn; $('authIn').hidden=inn; $('authOut').hidden=!inn;
   $('authInfo').textContent=inn?('مسجّل دخول بـ '+(sbUser.email||'')+'. أي تعديل هنا يوصل لأجهزتك الثانية على طول.')
     :'سجّل دخولك بنفس الحساب في جوالك وجهازك، وواجباتك واختباراتك تتزامن بينهم.';
-  $('auth').hidden=false; if(!inn) setTimeout(()=>$('aEmail').focus(),30);
+  $('auth').hidden=false; renderPush(); if(!inn) setTimeout(()=>$('aEmail').focus(),30);
 }
 function closeAuth(){$('auth').hidden=true;$('aPass').type='password';$('aEye').setAttribute('aria-pressed','false');$('aEye').setAttribute('aria-label','إظهار كلمة المرور');}
 function authMsg(e){
@@ -933,6 +938,48 @@ async function doAuth(kind){
   finally{$('aLogin').disabled=$('aSignup').disabled=false;}
 }
 $('syncBtn').addEventListener('click',openAuth);
+
+/* ---------- push notifications ---------- */
+const VAPID_PUBLIC='BCFY5EUiqIUr7shYQoxEs_qvCey80v4w_UR9nLyuviujTrIMRr_al5SXGQa0SuXAIJNT_q1h_8AfFWMHacrIm2o';
+function b64u(s){const p='='.repeat((4-s.length%4)%4);const b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0));}
+const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent);
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+async function pushState(){
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))
+    return isIOS&&!standalone?'ios-install':'unsupported';
+  if(Notification.permission==='denied') return 'denied';
+  const reg=await navigator.serviceWorker.ready; const sub=await reg.pushManager.getSubscription();
+  return sub&&Notification.permission==='granted'?'on':'off';
+}
+async function renderPush(){
+  const box=$('pushBox'); box.hidden=!sbUser; if(!sbUser) return;
+  let st='off'; try{st=await pushState();}catch(e){}
+  const info=$('pushInfo'), on=$('pushOn'), test=$('pushTest');
+  const msgs={
+    'on':'الإشعارات مفعّلة على هذا الجهاز ✓',
+    'off':'يجيك إشعار لما ينزل واجب أو اختبار جديد في مدرستي، وتذكير ترتيب الجدول.',
+    'denied':'المتصفح مانع الإشعارات لهذا الموقع. فعّلها من إعدادات المتصفح وارجع هنا.',
+    'ios-install':'في الآيفون: اضغط زر المشاركة ثم "إضافة إلى الشاشة الرئيسية"، وافتح الدفتر من الأيقونة وفعّل الإشعارات من هناك.',
+    'unsupported':'هذا المتصفح ما يدعم الإشعارات.'};
+  info.textContent=msgs[st]; on.hidden=st!=='off'; test.hidden=st!=='on';
+}
+$('pushOn').addEventListener('click',async()=>{
+  const btn=$('pushOn'); btn.disabled=true;
+  try{
+    const perm=await Notification.requestPermission();
+    if(perm!=='granted'){await renderPush();return;}
+    const reg=await navigator.serviceWorker.ready;
+    const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUBLIC)});
+    const j=sub.toJSON();
+    const {error}=await sb.from('push_subs').upsert({endpoint:j.endpoint,user_id:sbUser.id,sub:j});
+    if(error) throw error;
+  }catch(e){$('aErr').hidden=false;$('aErr').textContent='ما قدرنا نفعّل الإشعارات: '+(e.message||e);}
+  finally{btn.disabled=false;renderPush();}
+});
+$('pushTest').addEventListener('click',async()=>{
+  const reg=await navigator.serviceWorker.ready;
+  reg.showNotification('دفتر الواجبات',{body:'الإشعارات شغالة على هذا الجهاز ✓',icon:'icon-192.png',badge:'icon-192.png',dir:'rtl',lang:'ar'});
+});
 $('aEye').addEventListener('click',()=>{const inp=$('aPass'),show=inp.type==='password';inp.type=show?'text':'password';
   $('aEye').setAttribute('aria-pressed',String(show));$('aEye').setAttribute('aria-label',show?'إخفاء كلمة المرور':'إظهار كلمة المرور');});
 $('authForm').addEventListener('submit',e=>{e.preventDefault();doAuth('in');});

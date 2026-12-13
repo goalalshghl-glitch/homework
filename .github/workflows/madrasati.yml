@@ -1,0 +1,35 @@
+name: بوت مدرستي
+
+on:
+  schedule:
+    # بتوقيت السعودية تقريباً: ٦:٤٧ الصبح، ١:٤٧ الظهر، ٧:٤٧ المغرب، ١٠:٤٧ الليل
+    - cron: '47 3,10,16,19 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: madrasati-bot
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: bot
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: فحص مدرستي
+        run: node madrasati.mjs
+        env:
+          MADRASATI_EMAIL: ${{ secrets.MADRASATI_EMAIL }}
+          MADRASATI_PASSWORD: ${{ secrets.MADRASATI_PASSWORD }}
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
