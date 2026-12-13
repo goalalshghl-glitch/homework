@@ -8,8 +8,11 @@ export function readCards() {
     const p = card.querySelector('p');
     const cls = p && p.querySelector('span');
     const status = card.querySelector('.status-badge');
+    // الرقم الفريد للواجب في نافذة الحل اللي بعد البطاقة (زر التفاصيل نفسه ممكن يتكرر بين الواجبات)
+    const next = card.nextElementSibling;
+    const uniq = next && /^(AnswerDiv)_(\d+)$/.exec(next.id || '');
     return {
-      mid: a ? a.id : null,
+      mid: uniq ? uniq[2] : (a ? a.id : null),
       title: (card.querySelector('h4')?.textContent || '').trim(),
       path: (p ? [...p.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(' ') : '').replace(/\s+/g, ' ').trim().replace(/\s*-\s*$/, ''),
       cls: cls ? cls.textContent.replace(/\s+/g, ' ').trim() : '',
