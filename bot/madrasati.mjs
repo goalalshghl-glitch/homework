@@ -15,6 +15,10 @@ const host = page => { try { return new URL(page.url()).host; } catch { return '
 async function visible(loc) { try { return await loc.first().isVisible(); } catch { return false; } }
 
 async function login(page) {
+  // لو الجلسة محفوظة من قبل (على الكمبيوتر)، يدخل على طول
+  await page.goto(`${BASE}/Student/Home/Index`, { waitUntil: 'domcontentloaded' }).catch(() => {});
+  await page.waitForTimeout(1500);
+  if (/\/Student\//i.test(page.url()) && !/login/i.test(page.url())) { log('الجلسة محفوظة، دخل على طول'); return; }
   log('فتح صفحة الدخول');
   await page.goto(`${BASE}/login?Language=1`, { waitUntil: 'domcontentloaded' });
   await page.getByText('الدخول بحساب مايكروسوفت', { exact: false }).first().click();
@@ -103,9 +107,12 @@ async function readAllPages(page, url) {
   return cards;
 }
 
-const browser = await chromium.launch();
-const ctxB = await browser.newContext({ locale: 'ar-SA', timezoneId: 'Asia/Riyadh' });
-const page = await ctxB.newPage();
+// على الكمبيوتر نحفظ جلسة الدخول في مجلد عشان ما يسجّل دخول كل مرة
+const PROFILE = process.env.BOT_PROFILE_DIR;
+const opts = { locale: 'ar-SA', timezoneId: 'Asia/Riyadh' };
+const ctxB = PROFILE ? await chromium.launchPersistentContext(PROFILE, opts) : await (await chromium.launch()).newContext(opts);
+const browser = { close: () => ctxB.close() };
+const page = ctxB.pages()[0] || await ctxB.newPage();
 page.setDefaultTimeout(30_000);
 
 let ctx;
