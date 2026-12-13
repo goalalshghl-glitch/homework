@@ -14,6 +14,10 @@ $env:BOT_PROFILE_DIR    = Join-Path $Dir 'profile'
 $env:BOT_BROWSER_CHANNEL = 'msedge'
 
 $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
+# تحديث تلقائي لملفات البوت من GitHub (لو ما فيه نت يكمل بالنسخة الموجودة)
+foreach ($f in 'lib.mjs','parse.mjs','madrasati.mjs') {
+  try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 20 "https://raw.githubusercontent.com/goalalshghl-glitch/homework/main/bot/$f" -OutFile (Join-Path $Dir "$f.new"); Move-Item -Force (Join-Path $Dir "$f.new") (Join-Path $Dir $f) } catch { Remove-Item (Join-Path $Dir "$f.new") -ErrorAction SilentlyContinue }
+}
 $ErrorActionPreference = 'Continue'   # node يكتب على stderr، وهذا مو خطأ
 Push-Location $Dir
 $out = & node madrasati.mjs 2>&1 | ForEach-Object { "$_" }
