@@ -68,6 +68,13 @@ header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;justify-co
 .btn.small{padding:6px 14px;font-size:14px}
 .btn:disabled{opacity:.6;cursor:default}
 #syncBtn.on{color:var(--accent);border-color:var(--accent)}
+.pw{position:relative}
+.field .pw input{padding-left:44px}
+.pw-eye{position:absolute;left:4px;top:50%;transform:translateY(-50%);width:34px;height:34px;display:grid;place-items:center;border:0;background:transparent;color:var(--muted);border-radius:8px;padding:0}
+.pw-eye:hover{color:var(--ink)}
+.pw-eye .eye-off{display:none}
+.pw-eye[aria-pressed="true"] .eye-on{display:none}
+.pw-eye[aria-pressed="true"] .eye-off{display:block}
 
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto}
 .tabs a{padding:10px 16px;text-decoration:none;color:var(--muted);font-weight:600;border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap;display:flex;gap:8px;align-items:center}
@@ -271,7 +278,10 @@ header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;justify-co
     <p class="hint" style="margin:0" id="authInfo">سجّل دخولك بنفس الحساب في جوالك وجهازك، وواجباتك واختباراتك تتزامن بينهم.</p>
     <div id="authFields" style="display:grid;gap:10px">
       <div class="field"><label for="aEmail">الإيميل</label><input id="aEmail" type="email" autocomplete="email" dir="ltr" maxlength="120"></div>
-      <div class="field"><label for="aPass">كلمة المرور <span class="opt">(٦ أحرف على الأقل)</span></label><input id="aPass" type="password" autocomplete="current-password" dir="ltr" maxlength="72"></div>
+      <div class="field"><label for="aPass">كلمة المرور <span class="opt">(٦ أحرف على الأقل)</span></label><div class="pw"><input id="aPass" type="password" autocomplete="current-password" dir="ltr" maxlength="72"><button type="button" class="pw-eye" id="aEye" aria-label="إظهار كلمة المرور" aria-pressed="false">
+        <svg class="eye-on" width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M1.5 10S4.5 4 10 4s8.5 6 8.5 6-3 6-8.5 6S1.5 10 1.5 10z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="10" cy="10" r="2.6" stroke="currentColor" stroke-width="1.5"/></svg>
+        <svg class="eye-off" width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 3l14 14M8.2 4.3A8.6 8.6 0 0110 4c5.5 0 8.5 6 8.5 6a15 15 0 01-2.4 3.2M5.2 5.9C2.9 7.5 1.5 10 1.5 10s3 6 8.5 6a8 8 0 003.6-.8M8.3 8.4a2.6 2.6 0 003.4 3.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button></div></div>
     </div>
     <div class="err" id="aErr" hidden></div>
     <div class="sheet-actions" id="authIn">
@@ -896,7 +906,7 @@ function openAuth(){
     :'سجّل دخولك بنفس الحساب في جوالك وجهازك، وواجباتك واختباراتك تتزامن بينهم.';
   $('auth').hidden=false; if(!inn) setTimeout(()=>$('aEmail').focus(),30);
 }
-function closeAuth(){$('auth').hidden=true;}
+function closeAuth(){$('auth').hidden=true;$('aPass').type='password';$('aEye').setAttribute('aria-pressed','false');$('aEye').setAttribute('aria-label','إظهار كلمة المرور');}
 function authMsg(e){
   const m=String(e&&e.message||'');
   if(/invalid login/i.test(m)) return 'الإيميل أو كلمة المرور غلط.';
@@ -923,6 +933,8 @@ async function doAuth(kind){
   finally{$('aLogin').disabled=$('aSignup').disabled=false;}
 }
 $('syncBtn').addEventListener('click',openAuth);
+$('aEye').addEventListener('click',()=>{const inp=$('aPass'),show=inp.type==='password';inp.type=show?'text':'password';
+  $('aEye').setAttribute('aria-pressed',String(show));$('aEye').setAttribute('aria-label',show?'إخفاء كلمة المرور':'إظهار كلمة المرور');});
 $('authForm').addEventListener('submit',e=>{e.preventDefault();doAuth('in');});
 $('aSignup').addEventListener('click',()=>doAuth('up'));
 $('aLogout').addEventListener('click',async()=>{try{await sb.auth.signOut();}catch(e){} location.reload();});
