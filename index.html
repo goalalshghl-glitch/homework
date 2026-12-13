@@ -67,6 +67,7 @@ header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;justify-co
 .btn.danger{background:var(--late);color:#fff}
 .btn.small{padding:6px 14px;font-size:14px}
 .btn:disabled{opacity:.6;cursor:default}
+#syncBtn.on{color:var(--accent);border-color:var(--accent)}
 
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto}
 .tabs a{padding:10px 16px;text-decoration:none;color:var(--muted);font-weight:600;border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap;display:flex;gap:8px;align-items:center}
@@ -219,10 +220,16 @@ header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;justify-co
       <h1>دفتر الواجبات</h1>
       <div class="dates" id="dates"></div>
     </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <button class="btn ghost small" id="syncBtn" type="button" hidden aria-label="المزامنة بين الأجهزة">
+      <svg width="15" height="15" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M16 7a6.5 6.5 0 00-11.6-1.6M4 13a6.5 6.5 0 0011.6 1.6M4.2 2.8v3h3M15.8 17.2v-3h-3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span id="syncLbl">مزامنة</span>
+    </button>
     <button class="btn" id="addBtn" type="button">
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       <span id="addLbl">إضافة واجب</span>
     </button>
+    </div>
   </header>
 
   <nav class="tabs" aria-label="الأقسام">
@@ -255,6 +262,28 @@ header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;justify-co
       <div class="empty"><strong>جاري التحميل…</strong></div>
     </div>
   </section>
+</div>
+
+<!-- sync / login -->
+<div class="overlay" id="auth" hidden dir="rtl" lang="ar">
+  <form class="sheet" id="authForm" role="dialog" aria-labelledby="authTitle" novalidate>
+    <h2 id="authTitle">المزامنة بين أجهزتك</h2>
+    <p class="hint" style="margin:0" id="authInfo">سجّل دخولك بنفس الحساب في جوالك وجهازك، وواجباتك واختباراتك تتزامن بينهم.</p>
+    <div id="authFields" style="display:grid;gap:10px">
+      <div class="field"><label for="aEmail">الإيميل</label><input id="aEmail" type="email" autocomplete="email" dir="ltr" maxlength="120"></div>
+      <div class="field"><label for="aPass">كلمة المرور <span class="opt">(٦ أحرف على الأقل)</span></label><input id="aPass" type="password" autocomplete="current-password" dir="ltr" maxlength="72"></div>
+    </div>
+    <div class="err" id="aErr" hidden></div>
+    <div class="sheet-actions" id="authIn">
+      <button class="btn" type="submit" id="aLogin">دخول</button>
+      <button class="btn ghost" type="button" id="aSignup">حساب جديد</button>
+      <button class="btn ghost" type="button" data-auth-close>إغلاق</button>
+    </div>
+    <div class="sheet-actions" id="authOut" hidden>
+      <button class="btn danger" type="button" id="aLogout">تسجيل خروج</button>
+      <button class="btn ghost" type="button" data-auth-close>إغلاق</button>
+    </div>
+  </form>
 </div>
 
 <!-- subject manager -->
@@ -769,10 +798,8 @@ function startLocal(){
   localMode=true; lsLoad(); render();
   const n=$('notice');n.hidden=false;n.hidden=true;
 }
-(async function init(){
-  let db=null;
-  try{ db = window.claude&&window.claude.use ? await window.claude.use('db') : null; }catch(e){db=null;}
-  if(!db){startLocal();return;}
+function attach(db){
+  localMode=false;
   cols={hw:db.collection('homework'),ex:db.collection('exams'),sy:db.collection('syllabus'),tt:db.collection('timetable'),st:db.collection('settings')};
   cols.st.doc('subjects').onSnapshot(s=>{if(localMode)return;setSubjects(s.exists?s.data().list:null);render();},()=>{});
   cols.tt.doc('main').onSnapshot(s=>{if(localMode)return;const d=s.exists?s.data():null;tt={cells:{...(d?.cells||{})},times:{...(d?.times||{})}};render();},()=>{});
@@ -780,6 +807,138 @@ function startLocal(){
   cols.hw.onSnapshot(s=>{if(localMode)return;tasks=s.docs.map(d=>({id:d.id,...d.data()}));render();},fail);
   cols.ex.onSnapshot(s=>{if(localMode)return;exams=s.docs.map(d=>({id:d.id,...d.data()}));render();},fail);
   cols.sy.onSnapshot(s=>{if(localMode)return;const o={};s.docs.forEach(d=>o[d.id]=d.data());syl=o;render();},fail);
+}
+
+/* ---------- sync between devices (Supabase) ---------- */
+// القيمتين من Supabase: Project Settings ← API. مفتاح anon عام ومصمّم ينحط في الموقع، وحماية البيانات من قواعد RLS.
+const SB_URL='';
+const SB_KEY='';
+let sb=null, sbUser=null;
+function loadScript(src){return new Promise((ok,no)=>{const el=document.createElement('script');el.src=src;el.onload=ok;el.onerror=no;document.head.appendChild(el);});}
+async function sbClient(){
+  if(sb) return sb;
+  if(!SB_URL||!SB_KEY) return null;
+  try{
+    if(!window.supabase) await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2');
+    sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+    return sb;
+  }catch(e){return null;}
+}
+// طبقة صغيرة تعطي نفس شكل قاعدة البيانات اللي يستخدمها الدفتر (collection / doc / onSnapshot)
+function sbDb(client,uid){
+  const subs={};
+  let channel=null;
+  const sub=col=>subs[col]||(subs[col]={docs:new Map(),cbs:[]});
+  function emit(col){
+    const st=subs[col]; if(!st) return;
+    const docs=[...st.docs.entries()].map(([id,data])=>({id,data:()=>data}));
+    st.cbs.forEach(f=>f(docs,st));
+    lsSave(); // نسخة محلية للاستخدام بدون نت
+  }
+  async function fetchCol(col){
+    const {data,error}=await client.from('docs').select('id,data').eq('col',col);
+    if(error) throw error;
+    sub(col).docs=new Map(data.map(r=>[r.id,r.data])); emit(col);
+  }
+  function refetchAll(){Object.keys(subs).forEach(c=>fetchCol(c).catch(()=>{}));}
+  function ensureChannel(){
+    if(channel) return;
+    channel=client.channel('docs-'+uid)
+      .on('postgres_changes',{event:'INSERT',schema:'public',table:'docs',filter:'user_id=eq.'+uid},p=>{const r=p.new;if(subs[r.col]){subs[r.col].docs.set(r.id,r.data);emit(r.col);}})
+      .on('postgres_changes',{event:'UPDATE',schema:'public',table:'docs',filter:'user_id=eq.'+uid},p=>{const r=p.new;if(subs[r.col]){subs[r.col].docs.set(r.id,r.data);emit(r.col);}})
+      .on('postgres_changes',{event:'DELETE',schema:'public',table:'docs'},p=>{const r=p.old||{};if(r.user_id===uid&&subs[r.col]){subs[r.col].docs.delete(r.id);emit(r.col);}})
+      .subscribe();
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refetchAll();});
+    addEventListener('online',refetchAll);
+  }
+  function listen(col,f,err){const st=sub(col);st.cbs.push(f);ensureChannel();fetchCol(col).catch(e=>err&&err(e));}
+  return {collection(col){return {
+    doc(id){return {
+      async set(data){sub(col).docs.set(id,data);emit(col);
+        const {error}=await client.from('docs').upsert({user_id:uid,col,id,data,updated_at:new Date().toISOString()});
+        if(error){refetchAll();throw error;}},
+      async delete(){sub(col).docs.delete(id);emit(col);
+        const {error}=await client.from('docs').delete().match({user_id:uid,col,id});
+        if(error){refetchAll();throw error;}},
+      onSnapshot(cb,err){listen(col,(docs,st)=>{const d=st.docs.get(id);cb({exists:d!==undefined,data:()=>d});},err);}
+    };},
+    onSnapshot(cb,err){listen(col,docs=>cb({docs}),err);}
+  };}};
+}
+// أول دخول: لو الحساب فاضي نرفع البيانات المحفوظة في هالجهاز
+async function uploadLocalIfEmpty(client,uid){
+  const {count,error}=await client.from('docs').select('id',{count:'exact',head:true});
+  if(error) throw error;
+  if(count) return;
+  lsLoad();
+  const now=new Date().toISOString(), rows=[];
+  const row=(col,id,data)=>rows.push({user_id:uid,col,id:String(id),data,updated_at:now});
+  tasks.forEach(({id,...b})=>row('homework',id,b));
+  exams.forEach(({id,...b})=>row('exams',id,b));
+  Object.entries(syl).forEach(([sid,v])=>{if(v&&v.items&&v.items.length)row('syllabus',sid,{items:v.items});});
+  if(Object.keys(tt.cells||{}).length||Object.keys(tt.times||{}).length) row('timetable','main',{cells:tt.cells||{},times:tt.times||{}});
+  row('settings','subjects',{list:SUBJECTS});
+  for(let i=0;i<rows.length;i+=200){const {error:e}=await client.from('docs').upsert(rows.slice(i,i+200));if(e)throw e;}
+}
+async function startSync(client,user){
+  await uploadLocalIfEmpty(client,user.id);
+  sbUser=user; attach(sbDb(client,user.id)); updateSyncBtn();
+}
+function updateSyncBtn(){
+  $('syncLbl').textContent=sbUser?'متزامن':'مزامنة';
+  $('syncBtn').classList.toggle('on',!!sbUser);
+}
+function openAuth(){
+  $('aErr').hidden=true;
+  const inn=!!sbUser;
+  $('authFields').hidden=inn; $('authIn').hidden=inn; $('authOut').hidden=!inn;
+  $('authInfo').textContent=inn?('مسجّل دخول بـ '+(sbUser.email||'')+'. أي تعديل هنا يوصل لأجهزتك الثانية على طول.')
+    :'سجّل دخولك بنفس الحساب في جوالك وجهازك، وواجباتك واختباراتك تتزامن بينهم.';
+  $('auth').hidden=false; if(!inn) setTimeout(()=>$('aEmail').focus(),30);
+}
+function closeAuth(){$('auth').hidden=true;}
+function authMsg(e){
+  const m=String(e&&e.message||'');
+  if(/invalid login/i.test(m)) return 'الإيميل أو كلمة المرور غلط.';
+  if(/not confirmed/i.test(m)) return 'لازم تأكد إيميلك أول. افتح رسالة التأكيد اللي وصلتك.';
+  if(/already registered|already exists/i.test(m)) return 'هذا الإيميل عنده حساب. اضغط "دخول".';
+  if(/password/i.test(m)) return 'كلمة المرور لازم تكون ٦ أحرف على الأقل.';
+  if(/fetch|network/i.test(m)) return 'ما فيه اتصال. تأكد من النت وحاول مرة ثانية.';
+  return 'صار خطأ: '+m;
+}
+async function doAuth(kind){
+  const email=$('aEmail').value.trim(), password=$('aPass').value;
+  const err=t=>{$('aErr').hidden=false;$('aErr').textContent=t;};
+  if(!/^\S+@\S+\.\S+$/.test(email)) return err('اكتب إيميل صحيح.');
+  if(password.length<6) return err('كلمة المرور لازم تكون ٦ أحرف على الأقل.');
+  const c=await sbClient(); if(!c) return err('ما قدرنا نوصل لخدمة المزامنة. تأكد من النت.');
+  $('aLogin').disabled=$('aSignup').disabled=true;
+  try{
+    const r=kind==='up'?await c.auth.signUp({email,password}):await c.auth.signInWithPassword({email,password});
+    if(r.error) throw r.error;
+    if(!r.data.session){err('وصلك إيميل تأكيد. افتحه، وبعدها ارجع واضغط "دخول".');return;}
+    $('aPass').value=''; closeAuth();
+    await startSync(c,r.data.session.user);
+  }catch(e){err(authMsg(e));}
+  finally{$('aLogin').disabled=$('aSignup').disabled=false;}
+}
+$('syncBtn').addEventListener('click',openAuth);
+$('authForm').addEventListener('submit',e=>{e.preventDefault();doAuth('in');});
+$('aSignup').addEventListener('click',()=>doAuth('up'));
+$('aLogout').addEventListener('click',async()=>{try{await sb.auth.signOut();}catch(e){} location.reload();});
+$('auth').addEventListener('click',e=>{if(e.target.id==='auth'||e.target.closest('[data-auth-close]'))closeAuth();});
+
+(async function init(){
+  let db=null;
+  try{ db = window.claude&&window.claude.use ? await window.claude.use('db') : null; }catch(e){db=null;}
+  if(db){attach(db);return;}
+  startLocal();
+  const c=await sbClient(); if(!c) return;
+  $('syncBtn').hidden=false; updateSyncBtn();
+  try{
+    const {data}=await c.auth.getSession();
+    if(data&&data.session) await startSync(c,data.session.user);
+  }catch(e){}
 })();
 
 /* ---------- routing ---------- */
