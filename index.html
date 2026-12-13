@@ -811,8 +811,8 @@ function attach(db){
 
 /* ---------- sync between devices (Supabase) ---------- */
 // القيمتين من Supabase: Project Settings ← API. مفتاح anon عام ومصمّم ينحط في الموقع، وحماية البيانات من قواعد RLS.
-const SB_URL='';
-const SB_KEY='';
+const SB_URL='https://rqqnygiwefduusngbeho.supabase.co';
+const SB_KEY='sb_publishable_R9iAxJe28x1oACsy4qwxUw_0LAMU-IT';
 let sb=null, sbUser=null;
 function loadScript(src){return new Promise((ok,no)=>{const el=document.createElement('script');el.src=src;el.onload=ok;el.onerror=no;document.head.appendChild(el);});}
 async function sbClient(){
@@ -914,7 +914,7 @@ async function doAuth(kind){
   const c=await sbClient(); if(!c) return err('ما قدرنا نوصل لخدمة المزامنة. تأكد من النت.');
   $('aLogin').disabled=$('aSignup').disabled=true;
   try{
-    const r=kind==='up'?await c.auth.signUp({email,password}):await c.auth.signInWithPassword({email,password});
+    const r=kind==='up'?await c.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}}):await c.auth.signInWithPassword({email,password});
     if(r.error) throw r.error;
     if(!r.data.session){err('وصلك إيميل تأكيد. افتحه، وبعدها ارجع واضغط "دخول".');return;}
     $('aPass').value=''; closeAuth();
